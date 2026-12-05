@@ -189,6 +189,14 @@ nav button[aria-current="page"]{color:var(--accent)}
       <div class="row"><button class="primary" id="g-save">Guardar e testar</button><button id="g-sync">Sincronizar agora</button><button class="ghost" id="g-forget">Esquecer neste dispositivo</button></div>
       <div class="muted" id="g-info"></div>
     </div>
+    <div class="card" id="ai-card">
+      <h2>Análise de fotos (Gemini)</h2>
+      <div class="muted">Serve para o botão «Foto do prato» nas Refeições. Cria a chave grátis em aistudio.google.com → Get API key. A chave fica guardada só neste dispositivo. As fotos são enviadas à Google para análise e não ficam guardadas na app; no nível gratuito, a Google pode usá-las para melhorar os seus serviços.</div>
+      <label class="f">Chave da API do Gemini<input id="a-key" type="password" autocomplete="off" placeholder="AIza…"></label>
+      <div id="a-err" class="err" hidden></div>
+      <div class="row"><button class="primary" id="a-save">Guardar e testar</button><button class="ghost" id="a-forget">Esquecer neste dispositivo</button></div>
+      <div class="muted" id="a-info"></div>
+    </div>
   </section>
 </main>
 
@@ -196,6 +204,15 @@ nav button[aria-current="page"]{color:var(--accent)}
   <div class="head"><h2 id="v-name" style="overflow-wrap:anywhere"></h2><div class="row"><button class="small" id="v-dl">Descarregar</button><button class="small" id="v-close">Fechar</button></div></div>
   <div class="pages" id="v-pages"></div>
 </div>
+
+<div class="modal" id="foto" hidden>
+  <div class="head"><h2>Foto do prato</h2><button class="small" id="f-close">Cancelar</button></div>
+  <div class="pages" style="max-width:640px">
+    <img id="f-img" alt="Foto do prato" style="max-height:38vh;object-fit:contain">
+    <div id="f-body"></div>
+  </div>
+</div>
+<input type="file" id="f-file" accept="image/*" hidden>
 
 <nav><div class="in">
   <button data-view="hoje" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="3"/><path d="M8 2v4M16 2v4M3 10h18"/></svg>Hoje</button>
@@ -345,7 +362,7 @@ water(d){const w=waterMl(d);return `<section class="card" data-sec="water"><div 
   <div class="row"><button class="water" data-act="bottle" data-size="1000">+ Garrafa 1 L</button><button class="water" data-act="bottle" data-size="1500">+ Garrafa 1,5 L</button><button class="water" data-act="bottle" data-size="500">+ 0,5 L</button></div>
   <div>${d.water.bottles.map((b,i)=>{const a=mins(b.from),e=mins(b.to);let rate="";if(a!=null&&e!=null){let x=e-a;if(x<=0)x+=1440;rate=Math.round(n(b.size)/(x/60))+" ml/h em "+(Math.round(x/6)/10)+" h"}
     return `<div class="li">${inp(`water.bottles.${i}.size`,"ml","number","s","data-re")}${inp(`water.bottles.${i}.from`,"Comecei","time","s","data-re")}${inp(`water.bottles.${i}.to`,"Acabei","time","s","data-re")}<span class="muted num">${rate}</span>${del("water.bottles",i)}</div>`}).join("")}</div></div></section>`},
-meals(d){return `<section class="card" data-sec="meals"><h2>Refeições</h2>${MEALS.map(([k,l])=>{const m=d.meals[k]||{};const sum=[m.t,m.kind,m.sub].filter(Boolean).join(" · ")||((m.items||[]).length?(m.items.length+" itens"):"")||(m.desc?"registado":"");
+meals(d){return `<section class="card" data-sec="meals"><div class="row spread"><h2>Refeições</h2><button class="small primary" data-act="foto">📷 Foto do prato</button></div>${MEALS.map(([k,l])=>{const m=d.meals[k]||{};const sum=[m.t,m.kind,m.sub].filter(Boolean).join(" · ")||((m.items||[]).length?(m.items.length+" itens"):"")||(m.desc?"registado":"");
   return `<details class="meal" data-meal="${k}" ${openMeals.has(k)?"open":""}><summary><span>${l}</span><span class="muted">${esc(sum)}</span></summary><div class="in">${mealBody(k,m)}</div></details>`}).join("")}</section>`},
 fruit(d){return `<section class="card" data-sec="fruit"><div class="row spread"><h2>Fruta, fritos e doces</h2><span class="muted num">fruta ${d.fruit.length} · fritos ${friedCount(d)} · doces ${sweetCount(d)}</span></div>
   <div class="row"><button class="small" data-act="add" data-p="fruit" data-tpl="fruit">+ Fruta</button><button class="small" data-act="add" data-p="extras" data-tpl="fritos">+ Fritos</button><button class="small" data-act="add" data-p="extras" data-tpl="doces">+ Gomas / doces</button></div>
@@ -384,7 +401,9 @@ function applyInput(el){const p=el.dataset.k;if(!p)return;const d=day();
 H.addEventListener("input",e=>{const el=e.target;if(el.dataset.k&&el.type!=="checkbox"&&el.tagName!=="SELECT")applyInput(el)});
 H.addEventListener("change",e=>{const el=e.target;if(!el.dataset.k)return;if(el.type==="checkbox"||el.tagName==="SELECT")applyInput(el);if(el.dataset.re!=null){const s=secOf(el);if(s)renderSec(s)}});
 H.addEventListener("toggle",e=>{const m=e.target.closest&&e.target.closest("details.meal");if(m){m.open?openMeals.add(m.dataset.meal):openMeals.delete(m.dataset.meal)}},true);
-H.addEventListener("click",e=>{const b=e.target.closest("[data-act]");if(!b)return;const d=day(),a=b.dataset.act,p=b.dataset.p;
+H.addEventListener("click",e=>{const b=e.target.closest("[data-act]");if(!b)return;
+  if(b.dataset.act==="foto"){fotoStart();return}
+  const d=day(),a=b.dataset.act,p=b.dataset.p;
   if(a==="scale"){const v=+b.dataset.val;setP(d,p,getP(d,p)===v?(p==="anx.level"?null:0):v)}
   else if(a==="add"){const arr=getP(d,p)||[];arr.push(TPL[b.dataset.tpl]());setP(d,p,arr)}
   else if(a==="del"){getP(d,p).splice(+b.dataset.i,1)}
@@ -549,6 +568,7 @@ function renderMais(){const t=$("#s-text");if(document.activeElement!==t&&!t.dat
   const last=LS.get("ds-last","");$("#g-info").textContent=ghOK()?("Ligado a "+cfg.user+"/"+cfg.repo+(last?". Última sincronização: "+new Date(last).toLocaleString("pt-PT"):"")):"Ainda não ligado.";
   const d=day();$("#p-list").innerHTML=PLAN.map(([h,x],i)=>`<label class="chk"><input type="checkbox" data-pc="${i}" ${d.checks[i]?"checked":""}><span class="h">${h}</span><span>${esc(x)}</span></label>`).join("");
   $("#p-score").textContent=Object.values(d.checks).filter(Boolean).length+"/"+PLAN.length;
+  $("#a-key").placeholder=ai.key?"Chave guardada neste dispositivo":"sk-ant-…";$("#a-info").textContent=ai.key?"Pronto a analisar fotos ("+ai.model+").":"Ainda sem chave.";
   document.querySelectorAll("[data-pc]").forEach(c=>c.onchange=()=>{day().checks[c.dataset.pc]=c.checked;save();renderMais()})}
 $("#s-text").oninput=()=>$("#s-text").dataset.edit="1";
 $("#s-save").onclick=()=>{D.sobre={text:$("#s-text").value,updatedAt:new Date().toISOString()};derive();changed();delete $("#s-text").dataset.edit;toast("Guardado");renderMais()};
@@ -564,6 +584,139 @@ $("#g-save").onclick=async()=>{const err=$("#g-err"),btn=$("#g-save");err.hidden
   btn.disabled=false;btn.textContent="Guardar e testar";renderMais()};
 $("#g-sync").onclick=()=>sync();$("#sync-btn").onclick=()=>sync();
 $("#g-forget").onclick=function(){armed(this,()=>{cfg={user:"",repo:"saude-dados",token:""};LS.set("ds-cfg",cfg);toast("Ligação esquecida neste dispositivo");renderMais()})};
+
+/* ---------- foto do prato (análise com o Gemini) ---------- */
+// Guardo a chave da API do Gemini só neste dispositivo, tal como o token do GitHub.
+// O modelo é escolhido quando guardo a chave, porque os nomes dos modelos da Google mudam com frequência.
+const AI_DEFAULT="gemini-flash-latest";
+let ai=Object.assign({key:"",model:AI_DEFAULT},LS.get("ds-gemini",{}));
+const GEM="https://generativelanguage.googleapis.com/v1beta/";
+const AI_HDR=()=>({"x-goog-api-key":ai.key});
+const PA_ALL=Object.entries(PA).flatMap(([g,o])=>o.map(x=>g+": "+x));
+const SUBS=[...new Set([...CARNE,...PEIXE,...VEG])];
+const subsOf=k=>k==="Carne"?CARNE:k==="Peixe"?PEIXE:k==="Vegetariano"?VEG:[];
+const mealName=k=>(MEALS.find(m=>m[0]===k)||[,""])[1];
+let fx=null;
+
+// Escolho a refeição pela hora a que a foto foi submetida. Entre a meia-noite e as 5h conto como ceia do dia anterior.
+function slotFor(dt){const m=dt.getHours()*60+dt.getMinutes();
+  if(m<300){const p=new Date(dt);p.setDate(p.getDate()-1);return{date:todayStr(p),k:"ce"}}
+  return{date:todayStr(dt),k:m<630?"pa":m<720?"lm":m<930?"al":m<1110?"lt":m<1320?"ja":"ce"}}
+
+// Reduzo a foto para no máximo 1024 px de lado, em JPEG, para o pedido ser leve e barato.
+function shrink(file){return new Promise((res,rej)=>{const img=new Image(),u=URL.createObjectURL(file);
+  img.onload=()=>{const s=Math.min(1,1024/Math.max(img.width,img.height)),c=document.createElement("canvas");c.width=Math.round(img.width*s);c.height=Math.round(img.height*s);
+    c.getContext("2d").drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(u);res(c.toDataURL("image/jpeg",0.85))};
+  img.onerror=()=>{URL.revokeObjectURL(u);rej({msg:"Não consegui abrir esta imagem."})};img.src=u})}
+
+// Obrigo a resposta a seguir este esquema, com as mesmas opções que a app já usa.
+// O Gemini não aceita texto vazio numa lista de opções, por isso uso "Nenhum" e converto-o depois.
+const NONE="Nenhum",unNone=x=>x===NONE?"":(x||"");
+const enumOf=e=>({type:"STRING",enum:e}),arrOf=e=>({type:"ARRAY",items:enumOf(e)});
+const FOOD_KEYS=["is_food","summary","pa_items","kind","sub","sides","salad","soup","fruit","soda","other"];
+const FOOD_SCHEMA={type:"OBJECT",properties:{
+  is_food:{type:"BOOLEAN"},summary:{type:"STRING"},pa_items:arrOf(PA_ALL),
+  kind:enumOf([NONE,"Carne","Peixe","Vegetariano"]),sub:enumOf([NONE,...SUBS]),
+  sides:arrOf(ACOMP),salad:arrOf(SALADA),soup:enumOf(SOPA),fruit:arrOf(FRUTAS),soda:enumOf([NONE,...REFRI]),other:{type:"STRING"}},
+  required:FOOD_KEYS,propertyOrdering:FOOD_KEYS};
+const FOOD_SYS="És o assistente do diário alimentar pessoal de um utilizador em Portugal. Recebes a foto de uma refeição e indicas o que se vê, usando só as opções do esquema. Escreve em português de Portugal. Não inventes: se não tiveres a certeza de um alimento, deixa-o de fora.";
+const foodPrompt=(k,t)=>`Refeição provável: ${mealName(k)} (foto submetida às ${t}).
+Preenche:
+- is_food: false se a foto não mostrar comida nem bebida.
+- summary: nome curto do prato com os ingredientes principais (ex.: "Frango grelhado com arroz e salada de alface e tomate").
+- pa_items: só para pequeno-almoço ou lanches, no formato "Grupo: opção".
+- kind e sub: a proteína principal do prato ("Nenhum" se não houver).
+- soda: o refrigerante visível ("Nenhum" se não houver).
+- sides, salad, soup, fruit: só o que se vê. Sopa "Sem sopa" se não houver sopa.
+- other: alimentos visíveis que não encaixam em nenhuma opção, separados por vírgulas.`;
+
+async function analyse(img,k,t){
+  const body={systemInstruction:{parts:[{text:FOOD_SYS}]},
+    contents:[{role:"user",parts:[{inline_data:{mime_type:"image/jpeg",data:img.split(",")[1]}},{text:foodPrompt(k,t)}]}],
+    generationConfig:{responseMimeType:"application/json",responseSchema:FOOD_SCHEMA,maxOutputTokens:8192}};
+  let r;try{r=await fetch(GEM+"models/"+encodeURIComponent(ai.model)+":generateContent",{method:"POST",headers:{...AI_HDR(),"content-type":"application/json"},body:JSON.stringify(body)})}catch(e){throw{msg:"Sem ligação à internet."}}
+  if(!r.ok){let m="";try{m=(await r.json()).error.message||""}catch(e){}
+    if(/API key/i.test(m)||r.status===401||r.status===403)throw{msg:"A chave do Gemini não é válida. Revê-a em Sobre mim."};
+    if(r.status===404)throw{msg:"O modelo "+ai.model+" já não existe. Volta a guardar a chave em Sobre mim para escolher outro."};
+    if(r.status===429)throw{msg:"Chegaste ao limite gratuito do Gemini por agora. Tenta daqui a um minuto (ou amanhã, se for o limite diário)."};
+    if(r.status>=500)throw{msg:"O serviço do Gemini está ocupado. Tenta outra vez."};
+    throw{msg:"O Gemini respondeu "+r.status+(m?": "+m:".")}}
+  const j=await r.json(),c=(j.candidates||[])[0];
+  if(!c){throw{msg:j.promptFeedback&&j.promptFeedback.blockReason?"O Gemini não quis analisar esta foto.":"O Gemini não devolveu resposta. Tenta outra vez."}}
+  if(c.finishReason==="MAX_TOKENS")throw{msg:"A análise ficou incompleta. Tenta outra vez."};
+  if(c.finishReason&&c.finishReason!=="STOP")throw{msg:"O Gemini não quis analisar esta foto."};
+  let o;try{o=JSON.parse(((c.content&&c.content.parts)||[]).filter(p=>p.text&&!p.thought).map(p=>p.text).join(""))}catch(e){throw{msg:"Não percebi a resposta da análise."}}
+  // Garanto que todos os campos existem e troco "Nenhum" por vazio.
+  const arr=x=>Array.isArray(x)?x:[];
+  return{is_food:o.is_food!==false,summary:o.summary||"",pa_items:arr(o.pa_items),kind:unNone(o.kind),sub:unNone(o.sub),sides:arr(o.sides),salad:arr(o.salad),soup:o.soup||"",fruit:arr(o.fruit),soda:unNone(o.soda),other:o.other||""}}
+
+// Peço à Google a lista de modelos e escolho o Flash estável mais recente (rápido e com nível gratuito).
+async function pickModel(){const r=await fetch(GEM+"models?pageSize=200",{headers:AI_HDR()});
+  if(r.status===400||r.status===401||r.status===403)throw{msg:"A chave não é válida."};if(!r.ok)throw{msg:"O Gemini respondeu "+r.status+"."};
+  const L=((await r.json()).models||[]).filter(m=>(m.supportedGenerationMethods||[]).includes("generateContent")).map(m=>m.name.replace(/^models\//,""));
+  if(L.includes(AI_DEFAULT))return AI_DEFAULT;
+  const ok=L.filter(n=>/^gemini-[\d.]+-flash$/.test(n));
+  const ver=n=>n.match(/[\d.]+/)[0].split(".").map(Number);
+  ok.sort((a,b)=>{const x=ver(a),y=ver(b);return(y[0]-x[0])||((y[1]||0)-(x[1]||0))});
+  return ok[0]||L.find(n=>/flash/.test(n)&&!/lite|image|tts|audio|live|exp/.test(n))||AI_DEFAULT}
+
+function fotoStart(){if(!ai.key){toast("Primeiro guarda a chave da API");go("mais");$("#ai-card").scrollIntoView();return}
+  const f=$("#f-file");f.value="";f.click()}
+$("#f-file").onchange=async e=>{const file=e.target.files[0];if(!file)return;
+  // A hora da refeição é o momento em que submeto a foto.
+  const now=new Date(),s=slotFor(now);fx={date:s.date,k:s.k,t:nowTime(),img:"",r:null,v:null};
+  $("#foto").hidden=false;$("#f-img").removeAttribute("src");$("#f-body").innerHTML='<div class="muted">A preparar a foto…</div>';
+  try{fx.img=await shrink(file);$("#f-img").src=fx.img;await fotoRun()}catch(err){fotoErr(err)}};
+async function fotoRun(){$("#f-body").innerHTML='<div class="muted">A analisar o prato… (pode demorar uns segundos)</div>';
+  try{const r=await analyse(fx.img,fx.k,fx.t);if(!fx)return;
+    if(!r.is_food){fotoErr({msg:"Não vi comida nem bebida nesta foto."});return}
+    fx.r=r;fx.v={k:fx.k,t:fx.t,pa:r.pa_items,kind:r.kind,sub:subsOf(r.kind).includes(r.sub)?r.sub:"",sides:r.sides,salad:r.salad,soup:r.soup==="Sem sopa"?"":r.soup,fruit:r.fruit,soda:r.soda,
+      txt:[r.summary,r.other].filter(Boolean).join(". Também: ")};fotoForm()}
+  catch(err){fotoErr(err)}}
+function fotoErr(err){if(!fx)return;$("#f-body").innerHTML=`<div class="card"><div class="err">${esc((err&&err.msg)||"Algo correu mal.")}</div><div class="row">${fx.img?'<button class="primary" id="f-retry">Tentar outra vez</button>':""}<button id="f-cancel">Fechar</button></div></div>`;
+  const rt=$("#f-retry");if(rt)rt.onclick=fotoRun;$("#f-cancel").onclick=fotoClose}
+function fotoClose(){fx=null;$("#foto").hidden=true;$("#f-img").removeAttribute("src");$("#f-body").innerHTML=""}
+$("#f-close").onclick=fotoClose;
+
+// Mostro o que o Gemini viu para eu confirmar ou corrigir antes de gravar.
+function fotoForm(){const v=fx.v,big=v.k==="al"||v.k==="ja";
+  const ck=(name,opts,sel,lbl=o=>o)=>`<div class="chips">${opts.map(o=>`<label class="chip"><input type="checkbox" name="${name}" value="${esc(o)}" ${(sel||[]).includes(o)?"checked":""}>${esc(lbl(o))}</label>`).join("")}</div>`;
+  const sl=(name,label,opts,val,re="")=>`<label class="f">${label}<select name="${name}" ${re}><option value="">—</option>${opts.map(o=>{const[k,l]=Array.isArray(o)?o:[o,o];return `<option value="${esc(k)}" ${k===val?"selected":""}>${esc(l)}</option>`}).join("")}</select></label>`;
+  let h=`<form id="f-form" class="card"><div class="muted">${esc(fx.r.summary)}</div>
+    <div class="row">${sl("k","Refeição",MEALS,v.k,"data-re")}<label class="f s">Hora<input type="time" name="t" value="${esc(v.t)}"></label></div>
+    <div class="muted">Dia: ${esc(fmtDay(fx.date))}</div>`;
+  if(v.k==="pa")h+=Object.entries(PA).map(([g,o])=>`<div class="grp"><h3>${esc(g)}</h3>${ck("pa",o.map(x=>g+": "+x),v.pa,x=>x.slice(g.length+2))}</div>`).join("");
+  if(big)h+=`<div class="row">${sl("kind","Prato",["Carne","Peixe","Vegetariano"],v.kind,"data-re")}${subsOf(v.kind).length?sl("sub","Tipo de "+v.kind.toLowerCase(),subsOf(v.kind),v.sub):""}</div>
+    <div class="grp"><h3>Acompanhamento</h3>${ck("sides",ACOMP,v.sides)}</div><div class="grp"><h3>Salada</h3>${ck("salad",SALADA,v.salad)}</div>
+    <div class="row">${sl("soup","Sopa",SOPA.filter(x=>x!=="Sem sopa"),v.soup)}</div>`;
+  h+=`<label class="f">${big?"Nome do prato e ingredientes":"O que comi"}<input name="txt" value="${esc(v.txt)}"></label>
+    <div class="grp"><h3>Fruta</h3>${ck("fruit",FRUTAS,v.fruit)}</div>
+    <div class="row">${sl("soda","Refrigerante",REFRI,v.soda)}</div>
+    <div class="row"><button type="submit" class="primary">Guardar</button><button type="button" id="f-cancel">Cancelar</button></div></form>`;
+  $("#f-body").innerHTML=h;const F=$("#f-form");
+  F.onchange=e=>{if(e.target.hasAttribute("data-re")){fotoRead();if(e.target.name==="kind")fx.v.sub="";fotoForm()}};
+  F.onsubmit=e=>{e.preventDefault();fotoRead();fotoSave()};$("#f-cancel").onclick=fotoClose}
+function fotoRead(){const F=$("#f-form"),v=fx.v,val=n=>F.elements[n]?F.elements[n].value:v[n],all=n=>F.querySelector(`[name="${n}"]`)?[...F.querySelectorAll(`[name="${n}"]:checked`)].map(x=>x.value):v[n];
+  Object.assign(v,{k:val("k")||v.k,t:val("t")||v.t,pa:all("pa"),kind:val("kind"),sub:val("sub"),sides:all("sides"),salad:all("salad"),soup:val("soup"),fruit:all("fruit"),soda:val("soda"),txt:val("txt").trim()})}
+
+// Junto o que confirmei à refeição desse dia, sem apagar o que já lá estava.
+function fotoSave(){const v=fx.v,date=fx.date,d=day(date),m=d.meals[v.k]||(d.meals[v.k]={});const uni=(a,b)=>[...new Set([...(a||[]),...(b||[])])];
+  m.t=v.t;
+  if(v.k==="pa"&&v.pa.length)m.items=uni(m.items,v.pa);
+  if(v.k==="al"||v.k==="ja"){if(v.kind){m.kind=v.kind;m.sub=v.sub}if(v.sides.length)m.sides=uni(m.sides,v.sides);if(v.salad.length)m.salad=uni(m.salad,v.salad);if(v.soup)m.soup=v.soup}
+  const tf=(v.k==="al"||v.k==="ja")?"dish":"desc";if(v.txt)m[tf]=m[tf]&&m[tf]!==v.txt?m[tf]+"; "+v.txt:v.txt;
+  if(v.soda)m.soda=Object.assign({},m.soda,{yes:true,kind:v.soda});
+  v.fruit.forEach(f=>d.fruit.push({t:v.t,f}));
+  d.u=Date.now();changed();cur=date;openMeals.add(v.k);fotoClose();go("hoje");toast(mealName(v.k)+" registado às "+v.t)}
+
+$("#a-save").onclick=async()=>{const err=$("#a-err"),btn=$("#a-save");err.hidden=true;const key=$("#a-key").value.trim()||ai.key;
+  if(!key){err.textContent="Cola a chave da API.";err.hidden=false;return}
+  btn.disabled=true;btn.textContent="A testar…";const old={...ai};ai.key=key;
+  // Testo a chave a pedir a lista de modelos, o que não gasta quota de análises.
+  try{ai.model=await pickModel();LS.set("ds-gemini",ai);$("#a-key").value="";toast("Chave guardada")}
+  catch(e){ai=old;err.textContent=(e&&e.msg)||"Sem ligação à internet.";err.hidden=false}
+  btn.disabled=false;btn.textContent="Guardar e testar";renderMais()};
+$("#a-forget").onclick=function(){armed(this,()=>{ai={key:"",model:AI_DEFAULT};LS.set("ds-gemini",ai);toast("Chave esquecida neste dispositivo");renderMais()})};
 
 /* ---------- arranque ---------- */
 function start(){
