@@ -83,7 +83,7 @@ details.meal .in{padding:0 12px 12px;display:flex;flex-direction:column;gap:10px
 nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);z-index:5;
   padding:4px max(6px,env(safe-area-inset-right,0px)) calc(4px + env(safe-area-inset-bottom,0px)) max(6px,env(safe-area-inset-left,0px))}
 nav .in{display:flex;max-width:680px;margin:0 auto}
-nav button{flex:1;border:0;background:transparent;color:var(--muted);font-size:11px;display:flex;flex-direction:column;align-items:center;gap:1px;padding:6px 0;min-height:50px}
+nav button{flex:1;min-width:0;border:0;background:transparent;color:var(--muted);font-size:10px;display:flex;flex-direction:column;align-items:center;gap:1px;padding:6px 0;min-height:50px}
 nav svg{width:22px;height:22px}
 nav button[aria-current="page"]{color:var(--accent)}
 .datebar{display:flex;align-items:center;gap:4px}
@@ -172,6 +172,11 @@ nav button[aria-current="page"]{color:var(--accent)}
     <div id="m-list" style="display:flex;flex-direction:column;gap:14px"></div>
   </section>
 
+  <section id="v-consultas" class="view" hidden>
+    <div class="card"><h2>Consultas</h2><div class="muted">Preenchido sozinho a partir dos emails de consultas. Da mais recente para a mais antiga.</div></div>
+    <div id="c-list" style="display:flex;flex-direction:column;gap:14px"></div>
+  </section>
+
   <section id="v-mais" class="view" hidden>
     <div class="card">
       <h2>Sobre mim</h2>
@@ -220,6 +225,7 @@ nav button[aria-current="page"]{color:var(--accent)}
   <button data-view="graficos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Gráficos</button>
   <button data-view="docs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg>Docs</button>
   <button data-view="meds"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="9" width="18" height="7" rx="3.5" transform="rotate(-45 12 12.5)"/><path d="M9.5 10l5 5"/></svg>Medicação</button>
+  <button data-view="consultas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-4.6-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 11c0 5.4-7 10-7 10z"/></svg>Consultas</button>
   <button data-view="mais"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>Sobre mim</button>
 </div></nav>
 
@@ -412,7 +418,7 @@ H.addEventListener("click",e=>{const b=e.target.closest("[data-act]");if(!b)retu
   save();const s=secOf(b);if(s)renderSec(s)});
 
 /* ---------- navegação ---------- */
-const TITLES={hoje:"Hoje",relato:"Relato",graficos:"Gráficos",docs:"Documentos",meds:"Medicação",mais:"Sobre mim"};
+const TITLES={hoje:"Hoje",relato:"Relato",graficos:"Gráficos",docs:"Documentos",meds:"Medicação",consultas:"Consultas",mais:"Sobre mim"};
 function go(v){if(!TITLES[v])v="hoje";view=v;document.querySelectorAll(".view").forEach(x=>{const on=x.id==="v-"+v;x.hidden=!on;x.style.display=on?"flex":"none";x.style.flexDirection="column";x.style.gap="14px"});
   document.querySelectorAll("nav button").forEach(b=>b.dataset.view===v?b.setAttribute("aria-current","page"):b.removeAttribute("aria-current"));
   $("#vtitle").textContent=TITLES[v];$("#datebar").style.display=(v==="hoje"||v==="mais")?"flex":"none";
@@ -431,6 +437,7 @@ function render(){dayIn.value=cur;
   if(view==="graficos")renderCharts();
   if(view==="docs")renderDocs();
   if(view==="meds")renderMeds();
+  if(view==="consultas")renderConsultas();
   if(view==="mais")renderMais()}
 
 /* ---------- relatos ---------- */
@@ -559,6 +566,22 @@ function renderMeds(){const all=[];for(const k in days){const d=days[k];(d.meds|
     <div class="chips">${Object.entries(cnt).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<span class="tag">${esc(k)} × ${v}</span>`).join("")}</div>
     <div>${L.map(m=>`<div class="med" data-go="${m.date}"><span class="num muted">${dmy(m.date).slice(0,5)} ${esc(m.t)}</span><span><b>${esc(m.name)}</b>${m.dose?" · "+esc(m.dose):""}</span></div>`).join("")}</div></div>`}).join("");
   box.querySelectorAll("[data-go]").forEach(r=>r.onclick=()=>{cur=r.dataset.go;go("hoje")})}
+
+/* ---------- consultas ---------- */
+// Leio o consultas.json, que é escrito sozinho pelo script do Gmail. Aqui só mostro; nunca escrevo.
+function drawConsultas(L){const box=$("#c-list");if(view!=="consultas")return;
+  if(!L.length){box.innerHTML='<div class="card"><div class="empty">Ainda não há consultas. Aparecem aqui quando chegar um email de marcação.</div></div>';return}
+  const agora=todayStr()+" "+nowTime(),dash=v=>esc((v||"").trim()||"—");
+  box.innerHTML=[...L].filter(c=>c&&c.date).sort((a,b)=>((b.date||"")+(b.time||"")).localeCompare((a.date||"")+(a.time||""))).map(c=>{
+    const quando=(c.date||"")+" "+(c.time||"00:00"),est=c.status==="cancelada"?"Cancelada":quando>=agora?"Marcada":"Realizada";
+    return `<div class="card"${est==="Cancelada"?' style="opacity:.6"':""}><div class="row spread"><span class="year">${esc(dmy(c.date))}${c.time?" · "+esc(c.time):""}</span><span class="tag">${est}</span></div>
+    <div><b>${dash(c.type)}</b></div><div class="muted">Local: ${dash(c.place)}</div><div class="muted">Médico: ${dash(c.doctor)}</div></div>`}).join("")}
+async function renderConsultas(){const antigo=LS.get("ds-cons",null);drawConsultas((antigo&&antigo.items)||[]);
+  if(!ghOK()||navigator.onLine===false)return;
+  try{const r=await gh("consultas.json",{headers:{Accept:"application/vnd.github.raw"}});
+    if(r.status===404||!r.ok)return;
+    const j=await r.json();if(!j||!Array.isArray(j.items))return;
+    LS.set("ds-cons",j);drawConsultas(j.items)}catch(e){}}
 
 /* ---------- sobre mim, ligação e plano ---------- */
 function renderMais(){const t=$("#s-text");if(document.activeElement!==t&&!t.dataset.edit)t.value=(sobre&&sobre.text)||"";
